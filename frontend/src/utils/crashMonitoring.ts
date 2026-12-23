@@ -235,7 +235,8 @@ class CrashMonitor {
     // Track clicks
     document.addEventListener('click', (event) => {
       const target = event.target as HTMLElement;
-      const action = `Click: ${target.tagName}${target.className ? '.' + target.className.split(' ').join('.') : ''}${target.id ? '#' + target.id : ''}`;
+      const classStr = typeof target.className === 'string' ? target.className : '';
+      const action = `Click: ${target.tagName}${classStr ? '.' + classStr.split(' ').filter(Boolean).join('.') : ''}${target.id ? '#' + target.id : ''}`;
       this.addUserAction(action);
     });
 

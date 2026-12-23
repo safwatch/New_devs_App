@@ -5,6 +5,7 @@ import { authOptimizer } from '../utils/authOptimizer';
 import { sessionRecovery } from '../utils/sessionRecovery';
 import { sessionPersistenceManager } from '../utils/SessionPersistenceManager';
 import { extractTenantFromSession } from '../utils/jwtUtils';
+import { SecureAPI } from '../lib/secureApi';
 
 // Global logout flag to prevent session recovery during logout
 if (typeof window !== 'undefined') {
@@ -238,20 +239,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const signIn = async (email: string, password: string) => {
     try {
-      const { data, error } = await supabase.auth.signInWithPassword({
+      const result: any = await supabase.auth.signInWithPassword({
         email,
         password,
       });
+
+      const error = result?.error ?? null;
+      const session = result?.data?.session ?? result?.session ?? null;
 
       if (error) {
         return { error };
       }
 
-      if (data.session) {
-        const enrichedUser = enrichUserWithTenant(data.session);
+      if (session) {
+        SecureAPI.clearCache();
+        SecureAPI.setAccessToken(session.access_token);
+        const enrichedUser = enrichUserWithTenant(session);
         setUser(enrichedUser);
         setIsAuthenticated(true);
-        authOptimizer.storeSession(data.session);
+        authOptimizer.storeSession(session);
 
         // Restart session persistence manager after successful login
         sessionPersistenceManager.start();
@@ -282,6 +288,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       console.log('[AuthContext] Session persistence manager stopped');
 
       // 3. Clear all session recovery data
+      SecureAPI.setAccessToken(null);
+      SecureAPI.clearCache();
       sessionRecovery.clearStoredSession();
       authOptimizer.clearSession();
       console.log('[AuthContext] Session recovery cleared');
